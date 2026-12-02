@@ -160,9 +160,9 @@
 		reverseButtons = localStorage.getItem(controlOrderStorageKey) === 'true';
 		try {
 			const availability = await loadModuleAvailability();
-			if (!availability.counters) {
+			if (availability.disabledModules.includes('counters')) {
 				moduleStatus = 'disabled';
-				await goto(resolve('/dashboard'), { replaceState: true });
+				await goto(resolve('/duty'), { replaceState: true });
 				return;
 			}
 			moduleStatus = 'enabled';

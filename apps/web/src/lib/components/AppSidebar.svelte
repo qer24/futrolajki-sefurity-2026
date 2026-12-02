@@ -9,34 +9,35 @@
 	import UserRound from '@lucide/svelte/icons/user-round';
 	import Shield from '@lucide/svelte/icons/shield';
 	import { Button } from '#lib/components/ui/button/index.js';
-	import { loadModuleAvailability } from '#lib/modules/availability.js';
-	import { modules } from '#lib/modules/registry.js';
+	import { loadModuleAvailability, type ModuleAvailability } from '#lib/modules/availability.js';
+	import { sidebarSections } from '#lib/navigation/sidebar.js';
 
 	const sidebar = Sidebar.useSidebar();
 	let isDark = $state(false);
+	let moduleAvailability = $state<ModuleAvailability | null>(null);
 	let moduleConfigError = $state('');
 
 	let sections = $state(
-		modules
-			.filter((module) => module.id !== 'counters')
-			.map((module) => ({
-				...module,
-				expanded: true
-			}))
+		sidebarSections.map((section) => ({
+			...section,
+			expanded: true
+		}))
 	);
 
-	async function loadSections() {
+	async function loadAvailability() {
 		try {
-			const availability = await loadModuleAvailability();
-			sections = modules
-				.filter((module) => module.id !== 'counters' || availability.counters)
-				.map((module) => ({
-					...module,
-					expanded: true
-				}));
+			moduleAvailability = await loadModuleAvailability();
 		} catch {
 			moduleConfigError = 'Nie udało się załadować konfiguracji modułów.';
 		}
+	}
+
+	function isItemAvailable(item: (typeof sidebarSections)[number]['items'][number]) {
+		if (!('requiresModule' in item) || item.requiresModule === undefined) return true;
+		return (
+			moduleAvailability !== null &&
+			!moduleAvailability.disabledModules.includes(item.requiresModule)
+		);
 	}
 
 	const isActive = (href: string) => page.url.pathname.startsWith(href);
@@ -50,7 +51,7 @@
 	onMount(() => {
 		isDark = localStorage.getItem('theme') === 'dark';
 		document.documentElement.classList.toggle('dark', isDark);
-		void loadSections();
+		void loadAvailability();
 	});
 
 	function toggleTheme() {
@@ -93,7 +94,7 @@
 				{#if section.expanded}
 					<Sidebar.GroupContent>
 						<Sidebar.Menu>
-							{#each section.items as item (item.href)}
+							{#each section.items.filter(isItemAvailable) as item (item.href)}
 								<Sidebar.MenuItem>
 									<Sidebar.MenuButton
 										isActive={isActive(item.href)}

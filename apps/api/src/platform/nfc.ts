@@ -72,57 +72,57 @@ nfcRoutes.get("/nfc/stream", (req, res) => {
 });
 
 export function startNfcDaemon(enrichScan: NfcScanEnricher): void {
-    const nfc = new NFC();
-
-    console.log("NFC Reader Daemon started. Waiting for readers...");
-
-    nfc.on("reader", (reader: Reader) => {
-        const name = reader.reader.name;
-        console.log(`[+] Device attached: ${name}`);
-
-        nfcLive.readers.add(name);
-        broadcast("reader", { name, connected: true });
-
-        reader.on("card", (card: Card) => {
-            const uid = card.uid ? card.uid.toUpperCase() : null;
-            const rawScan: RawNfcScan = {
-                uid,
-                type: card.type,
-                atr: card.atr.toString("hex").toUpperCase(),
-                scannedAt: new Date().toISOString(),
-            };
-            const scanned: EnrichedNfcScan = {
-                ...rawScan,
-                ...enrichScan(rawScan),
-            };
-
-            console.log(`[card] ${uid ?? "no uid"} (${card.type})`);
-            nfcLive.card = scanned;
-            nfcLive.lastCard = scanned;
-            broadcast("card", scanned);
-        });
-
-        reader.on("card.off", () => {
-            console.log(`[-] Card removed from: ${name}`);
-            nfcLive.card = null;
-            broadcast("card-off", { reader: name });
-        });
-
-        reader.on("error", (err: Error) => {
-            console.error(`[!] Reader Error (${name}):`, err);
-            broadcast("nfc-error", { reader: name, message: err.message });
-        });
-
-        reader.on("end", () => {
-            console.log(`[-] Device detached: ${name}`);
-            nfcLive.readers.delete(name);
-            nfcLive.card = null;
-            broadcast("reader", { name, connected: false });
-        });
-    });
-
-    nfc.on("error", (err: Error) => {
-        console.error("[!] Global NFC Error:", err);
-        broadcast("nfc-error", { message: err.message });
-    });
+    // const nfc = new NFC();
+    //
+    // console.log("NFC Reader Daemon started. Waiting for readers...");
+    //
+    // nfc.on("reader", (reader: Reader) => {
+    //     const name = reader.reader.name;
+    //     console.log(`[+] Device attached: ${name}`);
+    //
+    //     nfcLive.readers.add(name);
+    //     broadcast("reader", { name, connected: true });
+    //
+    //     reader.on("card", (card: Card) => {
+    //         const uid = card.uid ? card.uid.toUpperCase() : null;
+    //         const rawScan: RawNfcScan = {
+    //             uid,
+    //             type: card.type,
+    //             atr: card.atr.toString("hex").toUpperCase(),
+    //             scannedAt: new Date().toISOString(),
+    //         };
+    //         const scanned: EnrichedNfcScan = {
+    //             ...rawScan,
+    //             ...enrichScan(rawScan),
+    //         };
+    //
+    //         console.log(`[card] ${uid ?? "no uid"} (${card.type})`);
+    //         nfcLive.card = scanned;
+    //         nfcLive.lastCard = scanned;
+    //         broadcast("card", scanned);
+    //     });
+    //
+    //     reader.on("card.off", () => {
+    //         console.log(`[-] Card removed from: ${name}`);
+    //         nfcLive.card = null;
+    //         broadcast("card-off", { reader: name });
+    //     });
+    //
+    //     reader.on("error", (err: Error) => {
+    //         console.error(`[!] Reader Error (${name}):`, err);
+    //         broadcast("nfc-error", { reader: name, message: err.message });
+    //     });
+    //
+    //     reader.on("end", () => {
+    //         console.log(`[-] Device detached: ${name}`);
+    //         nfcLive.readers.delete(name);
+    //         nfcLive.card = null;
+    //         broadcast("reader", { name, connected: false });
+    //     });
+    // });
+    //
+    // nfc.on("error", (err: Error) => {
+    //     console.error("[!] Global NFC Error:", err);
+    //     broadcast("nfc-error", { message: err.message });
+    // });
 }

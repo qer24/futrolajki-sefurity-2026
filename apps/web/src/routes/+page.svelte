@@ -4,6 +4,6 @@
     import { onMount } from 'svelte';
 
     onMount(() => {
-        void goto(resolve('/dashboard'), { replaceState: true });
+        void goto(resolve('/duty'), { replaceState: true });
     });
 </script>

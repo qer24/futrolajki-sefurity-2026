@@ -37,6 +37,7 @@
 			<Button
 				variant="outline"
 				size="icon-sm"
+				class="hidden sm:inline-flex"
 				onclick={toggle}
 				aria-label={`${collapsed ? 'Show' : 'Hide'} ${title}`}
 				aria-expanded={!collapsed}
@@ -55,7 +56,15 @@
 		{/if}
 	</div>
 
-	<div id={contentId} hidden={collapsed}>
+	<div id={contentId} class="collapsible-content" data-collapsed={collapsed}>
 		{@render children()}
 	</div>
 </section>
+
+<style>
+	@media (min-width: 40rem) {
+		.collapsible-content[data-collapsed='true'] {
+			display: none;
+		}
+	}
+</style>

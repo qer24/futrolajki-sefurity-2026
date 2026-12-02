@@ -11,14 +11,20 @@ import { createDutyNfcHandler } from "./modules/duty/nfc.ts";
 import { nfcRoutes, startNfcDaemon } from "./platform/nfc.ts";
 import { initializeCountersSchema } from "./modules/counters/schema.ts";
 import { counterRoutes } from "./modules/counters/routes.ts";
+import { parseDisabledModules } from "./modules/config.ts";
+import { initializeInterventionsSchema } from "./modules/interventions/schema.ts";
+import { interventionRoutes } from "./modules/interventions/routes.ts";
 
 dotenv.config();
 
+const disabledModules = parseDisabledModules();
 initializePeopleSchema();
 initializeDutySchema();
-const countersEnabled = process.env.COUNTERS_ENABLED?.trim().toLowerCase() !== "false";
-if (countersEnabled) {
+if (!disabledModules.includes("counters")) {
     initializeCountersSchema();
+}
+if (!disabledModules.includes("interventions")) {
+    initializeInterventionsSchema();
 }
 db.prepare("SELECT 1").get();
 
@@ -41,10 +47,13 @@ app.use(
 );
 
 app.get("/api/health", (_req, res) => res.json({ ok: true }));
-app.get("/api/modules", (_req, res) => res.json({ counters: countersEnabled }));
+app.get("/api/modules", (_req, res) => res.json({ disabledModules }));
 app.use("/api", peopleRoutes, dutyRoutes);
-if (countersEnabled) {
+if (!disabledModules.includes("counters")) {
     app.use("/api", counterRoutes);
+}
+if (!disabledModules.includes("interventions")) {
+    app.use("/api", interventionRoutes);
 }
 app.use("/api", nfcRoutes);
 

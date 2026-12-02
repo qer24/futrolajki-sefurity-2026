@@ -1,7 +1,7 @@
 import { apiFetch } from '#lib/api.js';
 
 export interface ModuleAvailability {
-	counters: boolean;
+	disabledModules: string[];
 }
 
 export async function loadModuleAvailability(): Promise<ModuleAvailability> {
@@ -15,11 +15,12 @@ export async function loadModuleAvailability(): Promise<ModuleAvailability> {
 		result === null ||
 		typeof result !== 'object' ||
 		Array.isArray(result) ||
-		!('counters' in result) ||
-		typeof result.counters !== 'boolean'
+		!('disabledModules' in result) ||
+		!Array.isArray(result.disabledModules) ||
+		!result.disabledModules.every((moduleId) => typeof moduleId === 'string')
 	) {
 		throw new Error('Invalid module availability response.');
 	}
 
-	return { counters: result.counters };
+	return { disabledModules: result.disabledModules };
 }
