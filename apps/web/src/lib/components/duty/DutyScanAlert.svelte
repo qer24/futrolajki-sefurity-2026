@@ -55,7 +55,7 @@
     let remainingMs = $state(DURATION_MS);
 
     let timer: ReturnType<typeof setInterval> | undefined;
-    let lastSeen = "";
+    let lastSeen = nfc.lastCard?.scannedAt ?? "";
 
     function playSound(url: string) {
         const audio = new Audio(url);
@@ -92,7 +92,7 @@
     }
 
     $effect(() => {
-        const scan = nfc.card ?? nfc.lastCard;
+        const scan = nfc.lastCard;
 
         if (!scan || scan.scannedAt === lastSeen) return;
         lastSeen = scan.scannedAt;

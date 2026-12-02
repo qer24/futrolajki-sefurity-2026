@@ -3,6 +3,7 @@
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 	import * as Sidebar from '#lib/components/ui/sidebar/index.js';
+	import * as Dialog from '#lib/components/ui/dialog/index.js';
 	import ChevronDown from '@lucide/svelte/icons/chevron-down';
 	import Moon from '@lucide/svelte/icons/moon';
 	import Sun from '@lucide/svelte/icons/sun';
@@ -21,15 +22,15 @@
 
 	const sidebar = Sidebar.useSidebar();
 	const homeHref = $derived(
-		user?.rank === 'dowódca' || user?.rank === 'admin'
-			? resolve('/dashboard')
-			: resolve('/duty')
+		user?.rank === 'dowódca' || user?.rank === 'admin' ? resolve('/dashboard') : resolve('/duty')
 	);
 	const showAllSections = $derived(!sidebar.isMobile && sidebar.state === 'collapsed');
 	let isDark = $state(false);
 	let moduleAvailability = $state<ModuleAvailability | null>(null);
 	let moduleConfigError = $state('');
 	let logoutError = $state('');
+	let logoutDialogOpen = $state(false);
+	let loggingOut = $state(false);
 
 	let sections = $state(
 		sidebarSections.map((section) => ({
@@ -113,8 +114,15 @@
 		localStorage.setItem('theme', isDark ? 'dark' : 'light');
 	}
 
+	function openLogoutDialog() {
+		logoutError = '';
+		closeMobileSidebar();
+		logoutDialogOpen = true;
+	}
+
 	async function logout() {
 		logoutError = '';
+		loggingOut = true;
 		try {
 			const response = await apiFetch('/auth/logout', { method: 'POST' });
 			if (!response.ok) {
@@ -124,6 +132,8 @@
 			await goto('/login');
 		} catch {
 			logoutError = 'Nie udało się wylogować.';
+		} finally {
+			loggingOut = false;
 		}
 	}
 </script>
@@ -205,17 +215,17 @@
 				</span>
 			</div>
 			<Button
-				variant="ghost"
+				variant="destructive"
 				size="icon-sm"
 				class="shrink-0"
 				aria-label="Wyloguj"
 				title="Wyloguj"
-				onclick={logout}
+				onclick={openLogoutDialog}
 			>
 				<LogOut class="size-4" />
 			</Button>
 			<Button
-				variant="ghost"
+				variant="secondary"
 				size="icon-sm"
 				class="shrink-0"
 				aria-label={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
@@ -230,8 +240,25 @@
 				{/if}
 			</Button>
 		</div>
-		{#if logoutError}
-			<p class="px-2 text-xs text-destructive" role="alert">{logoutError}</p>
-		{/if}
 	</Sidebar.Footer>
 </Sidebar.Root>
+
+<Dialog.Root bind:open={logoutDialogOpen}>
+	<Dialog.Content class="bg-background">
+		<Dialog.Header>
+			<Dialog.Title>Wylogować się?</Dialog.Title>
+			<Dialog.Description>Czy na pewno chcesz się wylogować?</Dialog.Description>
+		</Dialog.Header>
+		{#if logoutError}
+			<p class="text-sm text-destructive" role="alert">{logoutError}</p>
+		{/if}
+		<Dialog.Footer>
+			<Button variant="outline" disabled={loggingOut} onclick={() => (logoutDialogOpen = false)}>
+				Anuluj
+			</Button>
+			<Button variant="destructive" disabled={loggingOut} onclick={logout}>
+				{loggingOut ? 'Wylogowywanie…' : 'Wyloguj'}
+			</Button>
+		</Dialog.Footer>
+	</Dialog.Content>
+</Dialog.Root>

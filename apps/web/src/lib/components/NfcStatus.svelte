@@ -1,10 +1,11 @@
 <script>
     import { onMount } from "svelte";
-    import { nfc, startNfcStream, stopNfcStream } from "#lib/nfc.svelte.js";
+    import { nfc, startNfcScan, stopNfcScan } from "#lib/nfc.svelte.js";
+    import {Button} from "#lib/components/ui/button/index.ts";
 
     onMount(() => {
-        startNfcStream();
-        return stopNfcStream;
+        void startNfcScan();
+        return stopNfcScan;
     });
 
     let copied = $state(false);
@@ -16,7 +17,12 @@
         setTimeout(() => (copied = false), 1500);
     }
 
-    const shown = $derived(nfc.card ?? nfc.lastCard);
+    function toggleScan() {
+        if (nfc.scanning) stopNfcScan();
+        else void startNfcScan();
+    }
+
+    const shown = $derived(nfc.lastCard);
 </script>
 
 <div class="rounded-lg border p-4 space-y-3">
@@ -25,32 +31,47 @@
         <div class="flex items-center gap-2 text-sm">
             <span
                     class="inline-block h-2.5 w-2.5 rounded-full"
-                    class:bg-green-500={nfc.streaming && nfc.readers.length}
-                    class:bg-yellow-500={nfc.streaming && !nfc.readers.length}
-                    class:bg-red-500={!nfc.streaming}
+                    class:bg-green-500={nfc.scanning}
+                    class:bg-yellow-500={nfc.support === "supported" && !nfc.scanning}
+                    class:bg-red-500={nfc.support === "unsupported" || !!nfc.error}
             ></span>
-            {#if !nfc.streaming}
-                Backend disconnected
-            {:else if nfc.readers.length}
-                {nfc.readers.join(", ")}
+            {#if nfc.support === "unknown"}
+                Checking Web NFC support…
+            {:else if nfc.support === "unsupported"}
+                Web NFC unavailable
+            {:else if nfc.error}
+                NFC error
+            {:else if nfc.scanning}
+                Scanning on this device
             {:else}
-                No reader attached
+                Ready to scan
             {/if}
         </div>
     </div>
 
+    {#if nfc.support === "supported"}
+        <Button class="btn btn-sm" onclick={toggleScan}>
+            {nfc.scanning ? "Stop scanning" : "Start scanning"}
+        </Button>
+    {:else if nfc.support === "unsupported"}
+        <p class="text-sm opacity-70">
+            Use Chrome on Android over HTTPS to scan NFC tags.
+        </p>
+    {/if}
+
     {#if nfc.error}
-        <p class="text-sm text-red-600">{nfc.error}</p>
+        <div class="rounded-md border border-red-500/50 bg-red-50 p-3 text-sm text-red-800 dark:bg-red-950/40 dark:text-red-200" role="alert">
+            <p class="font-semibold">NFC reader could not start or complete a scan</p>
+            <p class="mt-1">{nfc.error}</p>
+        </div>
     {/if}
 
     {#if shown}
         <div class="rounded bg-base-200 p-3 space-y-1 text-sm">
             <div class="font-medium">
-                {nfc.card ? "Card on reader" : "Last scanned card (removed)"}
+                Last scanned tag
             </div>
-            <div>UID: <code class="font-mono">{shown.uid ?? "not exposed"}</code></div>
-            <div>Standard: {shown.type}</div>
-            <div>ATR: <code class="font-mono break-all">{shown.atr}</code></div>
+            <div>Serial number: <code class="font-mono">{shown.uid ?? "not exposed"}</code></div>
             <div>Scanned: {new Date(shown.scannedAt).toLocaleString()}</div>
             <div>
                 Owner:

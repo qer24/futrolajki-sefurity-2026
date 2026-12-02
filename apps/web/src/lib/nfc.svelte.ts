@@ -1,6 +1,5 @@
 import { apiFetch } from "#lib/api.js";
-
-// ---------- Types ----------
+import { SvelteMap } from "svelte/reactivity";
 
 export interface NfcUser {
     id: number;
@@ -13,146 +12,178 @@ export interface DutyResult {
     dutyId: number;
     startTime: string;
     endTime: string | null;
-    durationSeconds: number | null; // only set when a duty was ended
+    durationSeconds: number | null;
 }
 
 export interface ScannedCard {
     uid: string | null;
-    type: string;
-    atr: string;
     scannedAt: string;
     user: NfcUser | null;
-    duty: DutyResult | null;     // set when this tap started / ended a duty
-    dutyError: string | null;    // set when toggling the duty failed
+    duty: DutyResult | null;
+    dutyError: string | null;
 }
 
-export interface NfcState {
-    streaming: boolean;
-    readers: string[];
-    card: ScannedCard | null;     // card currently on the reader
-    lastCard: ScannedCard | null; // last scan (stays after removal)
+type NfcSupport = "unknown" | "supported" | "unsupported";
+
+interface NfcState {
+    support: NfcSupport;
+    scanning: boolean;
+    lastCard: ScannedCard | null;
     error: string | null;
 }
 
-/** Payloads of each SSE event sent by the backend. */
-interface NfcEvents {
-    snapshot: { readers: string[]; card: ScannedCard | null; lastCard: ScannedCard | null };
-    reader: { name: string; connected: boolean };
-    card: ScannedCard;
-    "card-off": { reader: string };
-    "nfc-error": { reader?: string; message: string };
+interface WebNfcReadingEvent extends Event {
+    serialNumber: string;
 }
 
-type NfcEventName = keyof NfcEvents;
+interface WebNfcReader extends EventTarget {
+    onreading: ((event: WebNfcReadingEvent) => void) | null;
+    onreadingerror: (() => void) | null;
+    scan(options?: { signal?: AbortSignal }): Promise<void>;
+}
 
-// ---------- State ----------
+interface WebNfcWindow extends Window {
+    NDEFReader?: new () => WebNfcReader;
+}
+
+const TAP_COOLDOWN_MS = 5_000;
 
 export const nfc: NfcState = $state({
-    streaming: false,
-    readers: [],
-    card: null,
+    support: "unknown",
+    scanning: false,
     lastCard: null,
-    error: null
+    error: null,
 });
 
 let controller: AbortController | null = null;
+const lastScanByUid = new SvelteMap<string, number>();
 
-// ---------- Event handling ----------
-
-const handlers: { [K in NfcEventName]: (data: NfcEvents[K]) => void } = {
-    snapshot(data) {
-        nfc.readers = data.readers;
-        nfc.card = data.card;
-        nfc.lastCard = data.lastCard;
-    },
-    reader(data) {
-        nfc.readers = data.connected
-            ? [...new Set([...nfc.readers, data.name])]
-            : nfc.readers.filter((r) => r !== data.name);
-        if (!data.connected) nfc.card = null;
-    },
-    card(data) {
-        nfc.card = data;
-        nfc.lastCard = data;
-    },
-    "card-off"() {
-        nfc.card = null;
-    },
-    "nfc-error"(data) {
-        nfc.error = data.message;
+export function checkNfcSupport(): boolean {
+    if (typeof window === "undefined" || typeof navigator === "undefined") {
+        nfc.support = "unknown";
+        return false;
     }
-};
 
-function isNfcEvent(name: string): name is NfcEventName {
-    return name in handlers;
+    if (!window.isSecureContext) {
+        nfc.support = "unsupported";
+        nfc.error = "Web NFC requires a secure HTTPS connection (localhost is allowed).";
+        return false;
+    }
+
+    const supported = typeof (window as WebNfcWindow).NDEFReader === "function";
+
+    nfc.support = supported ? "supported" : "unsupported";
+    nfc.error = supported
+        ? null
+        : "Web NFC is unavailable. Open this page in Chrome on Android and enable NFC in Android settings.";
+    return supported;
 }
 
-function parseChunk(raw: string): void {
-    let event = "message";
-    const dataLines: string[] = [];
+function describeNfcError(error: unknown): string {
+    if (!(error instanceof Error)) return String(error);
 
-    for (const line of raw.split("\n")) {
-        if (line.startsWith("event:")) event = line.slice(6).trim();
-        else if (line.startsWith("data:")) dataLines.push(line.slice(5).trim());
+    switch (error.name) {
+        case "NotAllowedError":
+            return "NFC access was denied or blocked. Allow NFC for this site, keep the page in the foreground, and try again.";
+        case "NotSupportedError":
+            return "This device or browser does not support NFC scanning. Use Chrome on Android with NFC enabled.";
+        case "NotReadableError":
+            return "Android could not access the NFC reader. Enable NFC in Android settings, close other NFC apps, and retry.";
+        case "SecurityError":
+            return "The browser blocked NFC access. Use HTTPS and ensure NFC is allowed by the site's Permissions-Policy.";
+        case "InvalidStateError":
+            return "The NFC reader is already in use. Stop the current scan and try again.";
+        default:
+            return error.message || "Unable to start NFC scanning.";
+    }
+}
+
+function normalizedUid(serialNumber: string | null | undefined): string | null {
+    const uid = (serialNumber ?? "").replace(/[:\s-]/g, "").toUpperCase();
+    return uid || null;
+}
+
+async function submitScan(
+    serialNumber: string | null | undefined,
+): Promise<void> {
+    const uid = normalizedUid(serialNumber);
+    const now = Date.now();
+
+    for (const [recentUid, scannedAt] of lastScanByUid) {
+        if (now - scannedAt >= TAP_COOLDOWN_MS) {
+            lastScanByUid.delete(recentUid);
+        }
     }
 
-    if (!dataLines.length || !isNfcEvent(event)) return; // heartbeat / unknown event
+    if (uid && now - (lastScanByUid.get(uid) ?? 0) < TAP_COOLDOWN_MS) return;
+    if (uid) lastScanByUid.set(uid, now);
 
     try {
-        const data: unknown = JSON.parse(dataLines.join("\n"));
-        (handlers[event] as (d: unknown) => void)(data);
-    } catch (e) {
-        console.error("Bad SSE payload", e);
+        const response = await apiFetch("/nfc/scan", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ uid }),
+        });
+        const result = await response.json();
+        if (!response.ok) {
+            throw new Error(
+                typeof result.error === "string"
+                    ? result.error
+                    : `NFC scan failed (HTTP ${response.status})`,
+            );
+        }
+
+        nfc.lastCard = result as ScannedCard;
+        nfc.error = null;
+    } catch (error) {
+        nfc.error =
+            error instanceof Error
+                ? error.message
+                : "Unable to process NFC scan";
     }
 }
 
-// ---------- Stream control ----------
+export async function startNfcScan(): Promise<void> {
+    if (nfc.scanning || controller) return;
 
-export function startNfcStream(): void {
-    if (controller) return; // already running
+    if (!checkNfcSupport()) {
+        nfc.error =
+            "Web NFC requires Chrome on Android and a secure HTTPS connection.";
+        return;
+    }
 
-    const ctrl = new AbortController();
-    controller = ctrl;
-    const { signal } = ctrl;
+    const Reader = (window as WebNfcWindow).NDEFReader;
+    if (!Reader) {
+        nfc.error = "Web NFC is not available in this browser.";
+        return;
+    }
 
-    void (async () => {
-        while (!signal.aborted) {
-            try {
-                const res = await apiFetch("/nfc/stream", { signal });
-                if (!res.ok || !res.body) throw new Error(`HTTP ${res.status}`);
+    const scanController = new AbortController();
+    controller = scanController;
+    nfc.error = null;
+    nfc.scanning = true;
 
-                nfc.streaming = true;
-                nfc.error = null;
-
-                const reader = res.body.getReader();
-                const decoder = new TextDecoder();
-                let buffer = "";
-
-                while (true) {
-                    const { done, value } = await reader.read();
-                    if (done) break;
-
-                    buffer += decoder.decode(value, { stream: true }).replace(/\r\n/g, "\n");
-
-                    let idx: number;
-                    while ((idx = buffer.indexOf("\n\n")) !== -1) {
-                        parseChunk(buffer.slice(0, idx));
-                        buffer = buffer.slice(idx + 2);
-                    }
-                }
-            } catch (e) {
-                if (signal.aborted) return;
-                nfc.error = e instanceof Error ? e.message : String(e);
-            }
-
-            nfc.streaming = false;
-            await new Promise((r) => setTimeout(r, 3000)); // reconnect delay
+    try {
+        const reader = new Reader();
+        reader.onreading = (event) => {
+            void submitScan(event.serialNumber);
+        };
+        reader.onreadingerror = () => {
+            nfc.error =
+                "The NFC tag could not be read. Use an NDEF-compatible tag.";
+        };
+        await reader.scan({ signal: scanController.signal });
+    } catch (error) {
+        if (!scanController.signal.aborted) {
+            nfc.error = describeNfcError(error);
         }
-    })();
+        nfc.scanning = false;
+        if (controller === scanController) controller = null;
+    }
 }
 
-export function stopNfcStream(): void {
+export function stopNfcScan(): void {
     controller?.abort();
     controller = null;
-    nfc.streaming = false;
+    nfc.scanning = false;
 }

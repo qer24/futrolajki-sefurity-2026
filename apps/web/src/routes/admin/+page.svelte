@@ -76,11 +76,11 @@
         openById: (id: unknown) => Promise<void>;
         openDialog: (item: Record<string, string | undefined>) => void;
     }>();
-    let lastHandledScan = $state<string | null>(null);
+    let lastHandledScan = $state<string | null>(nfc.lastCard?.scannedAt ?? null);
 
     // React to each new card scan
     $effect(() => {
-        const card = nfc.card;
+        const card = nfc.lastCard;
 
         if (!usersTable || !card?.uid || card.scannedAt === lastHandledScan) return;
         lastHandledScan = card.scannedAt;
