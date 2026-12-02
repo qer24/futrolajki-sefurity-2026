@@ -8,17 +8,28 @@
 	import Sun from '@lucide/svelte/icons/sun';
 	import UserRound from '@lucide/svelte/icons/user-round';
 	import Shield from '@lucide/svelte/icons/shield';
+	import LogOut from '@lucide/svelte/icons/log-out';
+	import { goto } from '$app/navigation';
 	import { Button } from '#lib/components/ui/button/index.js';
+	import { apiFetch } from '#lib/api.js';
+	import type { AuthUser } from '#lib/auth.js';
 	import { loadModuleAvailability, type ModuleAvailability } from '#lib/modules/availability.js';
 	import { sidebarSections } from '#lib/navigation/sidebar.js';
 
+	let { user }: { user: AuthUser | null } = $props();
 	const SIDEBAR_SECTIONS_STORAGE_KEY = 'sidebar_sections_state';
 
 	const sidebar = Sidebar.useSidebar();
+	const homeHref = $derived(
+		user?.rank === 'dowódca' || user?.rank === 'admin'
+			? resolve('/dashboard')
+			: resolve('/duty')
+	);
 	const showAllSections = $derived(!sidebar.isMobile && sidebar.state === 'collapsed');
 	let isDark = $state(false);
 	let moduleAvailability = $state<ModuleAvailability | null>(null);
 	let moduleConfigError = $state('');
+	let logoutError = $state('');
 
 	let sections = $state(
 		sidebarSections.map((section) => ({
@@ -36,6 +47,13 @@
 	}
 
 	function isItemAvailable(item: (typeof sidebarSections)[number]['items'][number]) {
+		if (
+			'requiresRole' in item &&
+			item.requiresRole &&
+			(!user || !item.requiresRole.some((role) => role === user.rank))
+		) {
+			return false;
+		}
 		if (!('requiresModule' in item) || item.requiresModule === undefined) return true;
 		return (
 			moduleAvailability !== null &&
@@ -94,12 +112,26 @@
 		document.documentElement.classList.toggle('dark', isDark);
 		localStorage.setItem('theme', isDark ? 'dark' : 'light');
 	}
+
+	async function logout() {
+		logoutError = '';
+		try {
+			const response = await apiFetch('/auth/logout', { method: 'POST' });
+			if (!response.ok) {
+				logoutError = 'Nie udało się wylogować.';
+				return;
+			}
+			await goto('/login');
+		} catch {
+			logoutError = 'Nie udało się wylogować.';
+		}
+	}
 </script>
 
 <Sidebar.Root collapsible="icon">
 	<Sidebar.Header class="h-14 shrink-0 border-b">
 		<a
-			href={resolve('/dashboard')}
+			href={homeHref}
 			class="flex h-10 items-center gap-3 rounded-lg px-2 font-semibold group-data-[collapsible=icon]:justify-center"
 			onclick={closeMobileSidebar}
 		>
@@ -116,7 +148,7 @@
 		{#if moduleConfigError}
 			<p class="px-3 py-2 text-xs text-destructive" role="alert">{moduleConfigError}</p>
 		{/if}
-		{#each sections as section (section.title)}
+		{#each sections.filter( (section) => section.items.some(isItemAvailable) ) as section (section.title)}
 			<Sidebar.Group>
 				<button
 					type="button"
@@ -126,7 +158,9 @@
 				>
 					<span>{section.title}</span>
 					<ChevronDown
-						class="size-4 transition-transform {showAllSections || section.expanded ? '' : '-rotate-90'}"
+						class="size-4 transition-transform {showAllSections || section.expanded
+							? ''
+							: '-rotate-90'}"
 					/>
 				</button>
 				{#if showAllSections || section.expanded}
@@ -152,7 +186,7 @@
 					</Sidebar.GroupContent>
 				{/if}
 			</Sidebar.Group>
-			<hr class="my-1">
+			<hr class="my-1" />
 		{/each}
 	</Sidebar.Content>
 	<Sidebar.Footer class="border-t">
@@ -166,10 +200,20 @@
 					<UserRound class="size-4" />
 				</span>
 				<span class="min-w-0 group-data-[collapsible=icon]:hidden">
-					<span class="block truncate text-sm font-medium">Admin</span>
-					<span class="block truncate text-xs text-muted-foreground">SecOps</span>
+					<span class="block truncate text-sm font-medium">{user?.nickname ?? 'User'}</span>
+					<span class="block truncate text-xs text-muted-foreground">{user?.rank ?? ''}</span>
 				</span>
 			</div>
+			<Button
+				variant="ghost"
+				size="icon-sm"
+				class="shrink-0"
+				aria-label="Wyloguj"
+				title="Wyloguj"
+				onclick={logout}
+			>
+				<LogOut class="size-4" />
+			</Button>
 			<Button
 				variant="ghost"
 				size="icon-sm"
@@ -186,5 +230,8 @@
 				{/if}
 			</Button>
 		</div>
+		{#if logoutError}
+			<p class="px-2 text-xs text-destructive" role="alert">{logoutError}</p>
+		{/if}
 	</Sidebar.Footer>
 </Sidebar.Root>

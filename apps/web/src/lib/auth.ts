@@ -1,9 +1,15 @@
-const AUTHENTICATED_KEY = 'admin_authenticated';
+export const AUTH_ROLES = ['user', 'info', 'porządkowa', 'dowódca', 'admin'] as const;
 
-export function setAuthenticated(_password: string): void {
-	sessionStorage.setItem(AUTHENTICATED_KEY, 'true');
+export type AuthRole = (typeof AUTH_ROLES)[number];
+
+export interface AuthUser {
+	id: number;
+	foxcons_id: string | null;
+	avatar_url: string | null;
+	nickname: string;
+	rank: AuthRole;
+	created_at: string;
+	tag_nfc: string | null;
 }
 
-export function isAuthenticated(): boolean {
-	return sessionStorage.getItem(AUTHENTICATED_KEY) === 'true';
-}
+export const PRIVILEGED_ROLES: AuthRole[] = ['dowódca', 'admin'];

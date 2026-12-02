@@ -152,43 +152,36 @@
 
 <!-- Modal Dialog -->
 <Dialog.Root bind:open={dialogOpen}>
-    <Dialog.Content class="sm:max-w-[425px]">
+    <Dialog.Content class="bg-background sm:max-w-[425px]">
         <Dialog.Header>
             <Dialog.Title>{formData[primaryKey] ? "Edit Record" : "Add Record"}</Dialog.Title>
         </Dialog.Header>
-        <div class="grid gap-4 py-4 max-h-[60vh] overflow-y-auto pr-2">
+        <div class="grid max-h-[60vh] gap-4 overflow-y-auto pr-2">
             {#each fields as field}
-                <div class="grid grid-cols-4 items-center gap-4">
-                    <Label class="text-right">{field.label}</Label>
-                    <div class="col-span-3">
-
-                        {#if field.type === 'select'}
-                            <!-- Use bind:value directly on formData -->
-                            <Select.Root type="single" bind:value={formData[field.key]}>
-                                <Select.Trigger>
-                                    <!-- In Svelte 5 shadcn, you may only need standard placeholder text here depending on your exact version -->
-                                    {formData[field.key]
-                                        ? (field.options ?? []).find(o => o.value === formData[field.key])?.label
-                                        : `Select ${field.label.toLowerCase()}`}
-                                </Select.Trigger>
-                                <Select.Content class="max-h-[200px] overflow-y-auto">
-                                    {#each field.options ?? [] as opt}
-                                        <Select.Item value={opt.value} label={opt.label}>
-                                            {opt.label}
-                                        </Select.Item>
-                                    {/each}
-                                </Select.Content>
-                            </Select.Root>
-
-                        {:else if field.type === 'datetime-local'}
-                            <Input type="datetime-local" bind:value={formData[field.key]} />
-                        {:else if field.type === 'number'}
-                            <Input type="number" autocomplete="off" bind:value={formData[field.key]} placeholder={field.placeholder || ""} />
-                        {:else}
-                            <Input type="text" autocomplete="off" bind:value={formData[field.key]} placeholder={field.placeholder || ""} />
-                        {/if}
-
-                    </div>
+                <div class="grid gap-2">
+                    <Label>{field.label}</Label>
+                    {#if field.type === 'select'}
+                        <Select.Root type="single" bind:value={formData[field.key]}>
+                            <Select.Trigger>
+                                {formData[field.key]
+                                    ? (field.options ?? []).find(o => o.value === formData[field.key])?.label
+                                    : `Select ${field.label.toLowerCase()}`}
+                            </Select.Trigger>
+                            <Select.Content class="max-h-[200px] overflow-y-auto">
+                                {#each field.options ?? [] as opt}
+                                    <Select.Item value={opt.value} label={opt.label}>
+                                        {opt.label}
+                                    </Select.Item>
+                                {/each}
+                            </Select.Content>
+                        </Select.Root>
+                    {:else if field.type === 'datetime-local'}
+                        <Input type="datetime-local" bind:value={formData[field.key]} />
+                    {:else if field.type === 'number'}
+                        <Input type="number" autocomplete="off" bind:value={formData[field.key]} placeholder={field.placeholder || ""} />
+                    {:else}
+                        <Input type="text" autocomplete="off" bind:value={formData[field.key]} placeholder={field.placeholder || ""} />
+                    {/if}
                 </div>
             {/each}
         </div>

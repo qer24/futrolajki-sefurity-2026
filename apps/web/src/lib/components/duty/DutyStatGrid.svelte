@@ -16,7 +16,7 @@
 		{
 			key: 'porzadkowa',
 			label: 'Porządkowe',
-			count: uniquePeople(duties.filter((duty) => duty.rank === 'porzadkowa'))
+			count: uniquePeople(duties.filter((duty) => duty.rank === 'porządkowa'))
 		},
 		{
 			key: 'info',
@@ -26,7 +26,7 @@
 		{
 			key: 'rest',
 			label: 'Dowódcy',
-			count: uniquePeople(duties.filter((duty) => duty.rank === 'dowodca'))
+			count: uniquePeople(duties.filter((duty) => duty.rank === 'dowódca'))
 		},
 		{
 			key: 'total',

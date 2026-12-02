@@ -42,20 +42,35 @@ export const sidebarSections = [
 				title: 'Uczestnicy',
 				href: '/uczestnicy' as const,
 				icon: FolderUsers
-			},
+			}
 		]
 	},
 	{
 		title: 'Dowodzenie',
 		items: [
-			{ title: 'Dashboard', href: '/dashboard' as const, icon: LayoutDashboard },
-			{ title: 'Logi', href: '/logs' as const, icon: ScrollText },
+			{
+				title: 'Dashboard',
+				href: '/dashboard' as const,
+				icon: LayoutDashboard,
+				requiresRole: ['dowódca', 'admin'] as const
+			},
+			{
+				title: 'Logi',
+				href: '/logs' as const,
+				icon: ScrollText,
+				requiresRole: ['dowódca', 'admin'] as const
+			}
 		]
 	},
 	{
 		title: 'Administracja',
 		items: [
-			{ title: 'Admin', href: '/admin' as const, icon: Shield }
+			{
+				title: 'Admin',
+				href: '/admin' as const,
+				icon: Shield,
+				requiresRole: ['dowódca', 'admin'] as const
+			}
 		]
 	}
 ];

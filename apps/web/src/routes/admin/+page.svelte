@@ -7,14 +7,18 @@
 
     // Reusable rank options
     const rankOptions = [
-        { value: "porzadkowa", label: "Porządkowa" },
+        { value: "user", label: "User" },
         { value: "info", label: "Info" },
-        { value: "dowodca", label: "Dowódca" },
+        { value: "porządkowa", label: "Porządkowa" },
+        { value: "dowódca", label: "Dowódca" },
+        { value: "admin", label: "Admin" },
     ];
 
     // --- Users Table Config ---
     const userColumns = [
         { key: "id", label: "ID" },
+        { key: "foxcons_id", label: "Foxcons ID" },
+        { key: "avatar_url", label: "Avatar URL" },
         { key: "tag_nfc", label: "NFC Tag" },
         { key: "nickname", label: "Nickname" },
         { key: "rank", label: "Rank", format: (val: unknown) => (typeof val === "string" ? val.charAt(0).toUpperCase() + val.slice(1) : val) },
@@ -28,6 +32,8 @@
         placeholder?: string;
         options?: Array<{ value: string; label: string }>;
     }> = [
+        { key: "foxcons_id", label: "Foxcons ID", type: "text" },
+        { key: "avatar_url", label: "Avatar URL", type: "text" },
         { key: "tag_nfc", label: "NFC Tag", type: "text", placeholder: "Scan tag..." },
         { key: "nickname", label: "Nickname", type: "text" },
         { key: "rank", label: "Rank", type: "select", options: rankOptions }

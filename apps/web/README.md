@@ -54,3 +54,10 @@ npm run build
 You can preview the production build with `npm run preview`.
 
 > To deploy your app, you may need to install an [adapter](https://svelte.dev/docs/kit/adapters) for your target environment.
+
+## Authentication
+
+The app provides `/login` and `/register` routes. The API URL defaults to
+`http://localhost:3001/api`; set `VITE_API_BASE_URL` at build time when the API
+is hosted elsewhere. The API issues HttpOnly session cookies, and the server
+guards authenticated routes and role-restricted pages.
