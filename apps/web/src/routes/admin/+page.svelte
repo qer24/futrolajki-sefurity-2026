@@ -118,7 +118,7 @@
 
     <div class="px-6 py-4 lg:px-10">
         <CrudTable
-                title="Duty Roster"
+                title="Duty History"
                 storageKey="/admin:duty"
                 apiEndpoint="/duty"
                 {apiFetch}

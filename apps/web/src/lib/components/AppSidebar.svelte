@@ -12,7 +12,10 @@
 	import { loadModuleAvailability, type ModuleAvailability } from '#lib/modules/availability.js';
 	import { sidebarSections } from '#lib/navigation/sidebar.js';
 
+	const SIDEBAR_SECTIONS_STORAGE_KEY = 'sidebar_sections_state';
+
 	const sidebar = Sidebar.useSidebar();
+	const showAllSections = $derived(!sidebar.isMobile && sidebar.state === 'collapsed');
 	let isDark = $state(false);
 	let moduleAvailability = $state<ModuleAvailability | null>(null);
 	let moduleConfigError = $state('');
@@ -51,8 +54,40 @@
 	onMount(() => {
 		isDark = localStorage.getItem('theme') === 'dark';
 		document.documentElement.classList.toggle('dark', isDark);
+		const storedSections = localStorage.getItem(SIDEBAR_SECTIONS_STORAGE_KEY);
+		if (storedSections) {
+			let parsed: unknown = null;
+			try {
+				parsed = JSON.parse(storedSections);
+			} catch (cause) {
+				if (!(cause instanceof SyntaxError)) throw cause;
+			}
+
+			if (typeof parsed === 'object' && parsed !== null && !Array.isArray(parsed)) {
+				const expandedByTitle = new Map(
+					Object.entries(parsed).filter(
+						(entry): entry is [string, boolean] => typeof entry[1] === 'boolean'
+					)
+				);
+				sections = sections.map((section) => ({
+					...section,
+					expanded: expandedByTitle.get(section.title) ?? section.expanded
+				}));
+			}
+		}
 		void loadAvailability();
 	});
+
+	function toggleSection(title: string) {
+		const section = sections.find((item) => item.title === title);
+		if (!section) return;
+
+		section.expanded = !section.expanded;
+		localStorage.setItem(
+			SIDEBAR_SECTIONS_STORAGE_KEY,
+			JSON.stringify(Object.fromEntries(sections.map((item) => [item.title, item.expanded])))
+		);
+	}
 
 	function toggleTheme() {
 		isDark = !isDark;
@@ -73,9 +108,10 @@
 			>
 				<Shield class="size-4" />
 			</span>
-			<span class="truncate group-data-[collapsible=icon]:hidden">Futrolajki</span>
+			<span class="truncate group-data-[collapsible=icon]:hidden">SecOps</span>
 		</a>
 	</Sidebar.Header>
+	<div class="mt-2"></div>
 	<Sidebar.Content>
 		{#if moduleConfigError}
 			<p class="px-3 py-2 text-xs text-destructive" role="alert">{moduleConfigError}</p>
@@ -85,13 +121,15 @@
 				<button
 					type="button"
 					class="flex h-8 w-full items-center justify-between rounded-md px-3 text-xs font-medium text-sidebar-foreground/70 transition-colors group-data-[collapsible=icon]:hidden hover:text-sidebar-foreground"
-					aria-expanded={section.expanded}
-					onclick={() => (section.expanded = !section.expanded)}
+					aria-expanded={showAllSections || section.expanded}
+					onclick={() => toggleSection(section.title)}
 				>
 					<span>{section.title}</span>
-					<ChevronDown class="size-4 transition-transform {section.expanded ? '' : '-rotate-90'}" />
+					<ChevronDown
+						class="size-4 transition-transform {showAllSections || section.expanded ? '' : '-rotate-90'}"
+					/>
 				</button>
-				{#if section.expanded}
+				{#if showAllSections || section.expanded}
 					<Sidebar.GroupContent>
 						<Sidebar.Menu>
 							{#each section.items.filter(isItemAvailable) as item (item.href)}
@@ -102,7 +140,7 @@
 										onclick={closeMobileSidebar}
 									>
 										{#snippet child({ props })}
-											<a href={resolve(item.href)} {...props}>
+											<a href={item.href} {...props}>
 												<item.icon />
 												<span>{item.title}</span>
 											</a>
@@ -114,6 +152,7 @@
 					</Sidebar.GroupContent>
 				{/if}
 			</Sidebar.Group>
+			<hr class="my-1">
 		{/each}
 	</Sidebar.Content>
 	<Sidebar.Footer class="border-t">
@@ -127,8 +166,8 @@
 					<UserRound class="size-4" />
 				</span>
 				<span class="min-w-0 group-data-[collapsible=icon]:hidden">
-					<span class="block truncate text-sm font-medium">Administrator</span>
-					<span class="block truncate text-xs text-muted-foreground">Futrolajki</span>
+					<span class="block truncate text-sm font-medium">Admin</span>
+					<span class="block truncate text-xs text-muted-foreground">SecOps</span>
 				</span>
 			</div>
 			<Button

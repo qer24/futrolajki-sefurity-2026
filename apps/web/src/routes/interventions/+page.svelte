@@ -19,6 +19,7 @@
 	import ArrowDown from '@lucide/svelte/icons/arrow-down';
 	import ArrowUp from '@lucide/svelte/icons/arrow-up';
 	import ArrowUpDown from '@lucide/svelte/icons/arrow-up-down';
+	import ChevronDown from '@lucide/svelte/icons/chevron-down';
 	import Pencil from '@lucide/svelte/icons/pencil';
 	import Plus from '@lucide/svelte/icons/plus';
 	import Trash2 from '@lucide/svelte/icons/trash-2';
@@ -466,7 +467,10 @@
 					<summary
 						class="flex cursor-pointer flex-wrap items-center justify-between gap-2 px-4 py-3 font-medium"
 					>
-						<span class="font-mono">{group.badgeId ?? 'Brak ID badge'}</span>
+						<span class="inline-flex items-center gap-2">
+							<ChevronDown class="badge-group-arrow size-4 shrink-0 transition-transform" />
+							<span class="font-mono">{group.badgeId ?? 'Brak ID badge'}</span>
+						</span>
 						<span class="text-sm text-muted-foreground">
 							{group.notes.length}
 							{group.notes.length === 1 ? 'notatka' : 'notatek'}
@@ -622,6 +626,12 @@
 		</form>
 	</Dialog.Content>
 </Dialog.Root>
+
+<style>
+	details:not([open]) > summary :global(.badge-group-arrow) {
+		transform: rotate(-90deg);
+	}
+</style>
 
 <Dialog.Root bind:open={detailsDialogOpen}>
 	<Dialog.Content class="max-h-[90vh] overflow-y-auto bg-background p-4 sm:max-w-2xl sm:p-6">
