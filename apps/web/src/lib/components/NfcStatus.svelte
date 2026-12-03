@@ -1,7 +1,8 @@
 <script>
     import { onMount } from "svelte";
     import { nfc, startNfcScan, stopNfcScan } from "#lib/nfc.svelte.js";
-    import {Button} from "#lib/components/ui/button/index.ts";
+    import { Button } from "#lib/components/ui/button/index.ts";
+    import * as Dialog from "#lib/components/ui/dialog/index.ts";
 
     onMount(() => {
         void startNfcScan();
@@ -9,6 +10,11 @@
     });
 
     let copied = $state(false);
+    let errorDialogOpen = $state(false);
+
+    $effect(() => {
+        if (nfc.scanError) errorDialogOpen = true;
+    });
 
     async function copyUid() {
         if (!nfc.lastCard?.uid) return;
@@ -26,8 +32,8 @@
 </script>
 
 <div class="rounded-lg border p-4 space-y-3">
-    <div class="flex items-center justify-between">
-        <h2 class="text-xl font-semibold">NFC Reader</h2>
+    <div class="flex items-start md:items-center justify-center md:justify-between flex-col md:flex-row">
+        <h2 class="text-xl font-semibold">Czytnik NFC</h2>
         <div class="flex items-center gap-2 text-sm">
             <span
                     class="inline-block h-2.5 w-2.5 rounded-full"
@@ -36,32 +42,32 @@
                     class:bg-red-500={nfc.support === "unsupported" || !!nfc.error}
             ></span>
             {#if nfc.support === "unknown"}
-                Checking Web NFC support…
+                Sprawdzanie obsługi Web NFC…
             {:else if nfc.support === "unsupported"}
-                Web NFC unavailable
+                Web NFC niedostępne
             {:else if nfc.error}
-                NFC error
+                Błąd NFC
             {:else if nfc.scanning}
-                Scanning on this device
+                Skanowanie na tym urządzeniu
             {:else}
-                Ready to scan
+                Gotowy do skanowania
             {/if}
         </div>
     </div>
 
     {#if nfc.support === "supported"}
         <Button class="btn btn-sm" onclick={toggleScan}>
-            {nfc.scanning ? "Stop scanning" : "Start scanning"}
+            {nfc.scanning ? "Zatrzymaj skanowanie" : "Rozpocznij skanowanie"}
         </Button>
     {:else if nfc.support === "unsupported"}
         <p class="text-sm opacity-70">
-            Use Chrome on Android over HTTPS to scan NFC tags.
+            Użyj przeglądarki Chrome na systemie Android, aby skanować tagi NFC.
         </p>
     {/if}
 
     {#if nfc.error}
         <div class="rounded-md border border-red-500/50 bg-red-50 p-3 text-sm text-red-800 dark:bg-red-950/40 dark:text-red-200" role="alert">
-            <p class="font-semibold">NFC reader could not start or complete a scan</p>
+            <p class="font-semibold">Czytnik NFC nie mógł uruchomić lub ukończyć skanowania</p>
             <p class="mt-1">{nfc.error}</p>
         </div>
     {/if}
@@ -69,26 +75,47 @@
     {#if shown}
         <div class="rounded bg-base-200 p-3 space-y-1 text-sm">
             <div class="font-medium">
-                Last scanned tag
+                Ostatnio zeskanowany tag
             </div>
-            <div>Serial number: <code class="font-mono">{shown.uid ?? "not exposed"}</code></div>
-            <div>Scanned: {new Date(shown.scannedAt).toLocaleString()}</div>
+            <div>Numer seryjny: <code class="font-mono">{shown.uid ?? "nieudostępniony"}</code></div>
+            <div>Zeskanowano: {new Date(shown.scannedAt).toLocaleString()}</div>
             <div>
-                Owner:
+                Właściciel:
                 {#if shown.user}
                     <strong>{shown.user.nickname}</strong> ({shown.user.rank})
                 {:else}
-                    <em>unregistered tag</em>
+                    <em>niezarejestrowany tag</em>
                 {/if}
             </div>
 
             {#if shown.uid}
                 <button class="btn btn-sm mt-2" onclick={copyUid}>
-                    {copied ? "Copied!" : "Copy UID"}
+                    {copied ? "Skopiowano!" : "Kopiuj UID"}
                 </button>
             {/if}
         </div>
     {:else}
-        <p class="text-sm opacity-70">Tap a card on the reader…</p>
+        {#if nfc.support === "supported"}
+            <p class="text-sm opacity-70">Przyłóż kartę do czytnika…</p>
+        {/if}
     {/if}
 </div>
+
+<Dialog.Root
+    bind:open={() => errorDialogOpen, (open) => {
+        errorDialogOpen = open;
+        if (!open) nfc.scanError = null;
+    }}
+>
+    <Dialog.Content class="bg-background">
+        <Dialog.Header>
+            <Dialog.Title>Błąd skanowania NFC</Dialog.Title>
+            <Dialog.Description>{nfc.scanError}</Dialog.Description>
+        </Dialog.Header>
+        <Dialog.Footer>
+            <Button variant="outline" onclick={() => (errorDialogOpen = false)}>
+                Zamknij
+            </Button>
+        </Dialog.Footer>
+    </Dialog.Content>
+</Dialog.Root>

@@ -46,7 +46,7 @@
 			}
 
 			if (isRegister) {
-				await goto('/duty');
+				await goto('/pending-role');
 				return;
 			}
 

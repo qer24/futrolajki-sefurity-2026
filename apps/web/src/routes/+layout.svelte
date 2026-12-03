@@ -9,7 +9,7 @@
 
 	let { children, data }: LayoutProps = $props();
 	let title = $derived(page.data.title ?? (page.status === 404 ? '404' : 'Błąd'));
-	let isAuthPage = $derived(page.url.pathname === '/login' || page.url.pathname === '/register');
+	let isAuthPage = $derived(page.url.pathname === '/login' || page.url.pathname === '/register' || page.url.pathname === '/pending-role');
 	let isPendingRoleUser = $derived(data.user?.rank === 'user');
 	let now = $state<Date | null>(null);
 

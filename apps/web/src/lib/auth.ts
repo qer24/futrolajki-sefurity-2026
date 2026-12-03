@@ -1,4 +1,4 @@
-export const AUTH_ROLES = ['user', 'info', 'porządkowa', 'dowódca', 'admin'] as const;
+export const AUTH_ROLES = ['user', 'info', 'porządkowa', 'dowódca', 'admin', 'kiosk'] as const;
 
 export type AuthRole = (typeof AUTH_ROLES)[number];
 

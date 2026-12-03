@@ -12,6 +12,7 @@
         { value: "porządkowa", label: "Porządkowa" },
         { value: "dowódca", label: "Dowódca" },
         { value: "admin", label: "Admin" },
+        { value: "kiosk", label: "Kiosk" },
     ];
 
     // --- Users Table Config ---
@@ -88,10 +89,11 @@
         if (card.user) {
             // Known tag -> edit that user
             usersTable.openById(card.user.id);
-        } else {
-            // Unknown tag -> create a user with this UID prefilled
-            usersTable.openDialog({ tag_nfc: card.uid });
         }
+        // else {
+        //     // Unknown tag -> create a user with this UID prefilled
+        //     usersTable.openDialog({ tag_nfc: card.uid });
+        // }
     });
 
     onMount(() => {

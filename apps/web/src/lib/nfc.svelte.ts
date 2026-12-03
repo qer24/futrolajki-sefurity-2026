@@ -1,5 +1,4 @@
 import { apiFetch } from "#lib/api.js";
-import { SvelteMap } from "svelte/reactivity";
 
 export interface NfcUser {
     id: number;
@@ -30,6 +29,7 @@ interface NfcState {
     scanning: boolean;
     lastCard: ScannedCard | null;
     error: string | null;
+    scanError: string | null;
 }
 
 interface WebNfcReadingEvent extends Event {
@@ -46,17 +46,15 @@ interface WebNfcWindow extends Window {
     NDEFReader?: new () => WebNfcReader;
 }
 
-const TAP_COOLDOWN_MS = 5_000;
-
 export const nfc: NfcState = $state({
     support: "unknown",
     scanning: false,
     lastCard: null,
     error: null,
+    scanError: null,
 });
 
 let controller: AbortController | null = null;
-const lastScanByUid = new SvelteMap<string, number>();
 
 export function checkNfcSupport(): boolean {
     if (typeof window === "undefined" || typeof navigator === "undefined") {
@@ -66,7 +64,7 @@ export function checkNfcSupport(): boolean {
 
     if (!window.isSecureContext) {
         nfc.support = "unsupported";
-        nfc.error = "Web NFC requires a secure HTTPS connection (localhost is allowed).";
+        nfc.error = "Web NFC wymaga bezpiecznego połączenia HTTPS (localhost jest dozwolony).";
         return false;
     }
 
@@ -75,7 +73,7 @@ export function checkNfcSupport(): boolean {
     nfc.support = supported ? "supported" : "unsupported";
     nfc.error = supported
         ? null
-        : "Web NFC is unavailable. Open this page in Chrome on Android and enable NFC in Android settings.";
+        : "Web NFC jest niedostępne. Otwórz tę stronę w przeglądarce Chrome na systemie Android i włącz NFC w ustawieniach urządzenia.";
     return supported;
 }
 
@@ -84,17 +82,17 @@ function describeNfcError(error: unknown): string {
 
     switch (error.name) {
         case "NotAllowedError":
-            return "NFC access was denied or blocked. Allow NFC for this site, keep the page in the foreground, and try again.";
+            return "Dostęp do NFC został odrzucony lub zablokowany. Zezwól tej stronie na korzystanie z NFC, pozostaw ją na pierwszym planie i spróbuj ponownie.";
         case "NotSupportedError":
-            return "This device or browser does not support NFC scanning. Use Chrome on Android with NFC enabled.";
+            return "To urządzenie lub przeglądarka nie obsługuje skanowania NFC. Użyj przeglądarki Chrome na systemie Android z włączonym NFC.";
         case "NotReadableError":
-            return "Android could not access the NFC reader. Enable NFC in Android settings, close other NFC apps, and retry.";
+            return "System Android nie mógł uzyskać dostępu do czytnika NFC. Włącz NFC w ustawieniach, zamknij inne aplikacje NFC i spróbuj ponownie.";
         case "SecurityError":
-            return "The browser blocked NFC access. Use HTTPS and ensure NFC is allowed by the site's Permissions-Policy.";
+            return "Przeglądarka zablokowała dostęp do NFC. Użyj HTTPS i upewnij się, że polityka uprawnień (Permissions-Policy) zezwala na NFC.";
         case "InvalidStateError":
-            return "The NFC reader is already in use. Stop the current scan and try again.";
+            return "Czytnik NFC jest już w użyciu. Zatrzymaj bieżące skanowanie i spróbuj ponownie.";
         default:
-            return error.message || "Unable to start NFC scanning.";
+            return error.message || "Nie udało się uruchomić skanowania NFC.";
     }
 }
 
@@ -107,17 +105,8 @@ async function submitScan(
     serialNumber: string | null | undefined,
 ): Promise<void> {
     const uid = normalizedUid(serialNumber);
-    const now = Date.now();
 
-    for (const [recentUid, scannedAt] of lastScanByUid) {
-        if (now - scannedAt >= TAP_COOLDOWN_MS) {
-            lastScanByUid.delete(recentUid);
-        }
-    }
-
-    if (uid && now - (lastScanByUid.get(uid) ?? 0) < TAP_COOLDOWN_MS) return;
-    if (uid) lastScanByUid.set(uid, now);
-
+    nfc.scanError = null;
     try {
         const response = await apiFetch("/nfc/scan", {
             method: "POST",
@@ -129,17 +118,18 @@ async function submitScan(
             throw new Error(
                 typeof result.error === "string"
                     ? result.error
-                    : `NFC scan failed (HTTP ${response.status})`,
+                    : `Skanowanie NFC nie powiodło się (HTTP ${response.status})`,
             );
         }
 
         nfc.lastCard = result as ScannedCard;
         nfc.error = null;
+        nfc.scanError = null;
     } catch (error) {
-        nfc.error =
+        nfc.scanError =
             error instanceof Error
                 ? error.message
-                : "Unable to process NFC scan";
+                : "Nie udało się przetworzyć skanu NFC";
     }
 }
 
@@ -148,13 +138,13 @@ export async function startNfcScan(): Promise<void> {
 
     if (!checkNfcSupport()) {
         nfc.error =
-            "Web NFC requires Chrome on Android and a secure HTTPS connection.";
+            "Web NFC wymaga przeglądarki Chrome na systemie Android.";
         return;
     }
 
     const Reader = (window as WebNfcWindow).NDEFReader;
     if (!Reader) {
-        nfc.error = "Web NFC is not available in this browser.";
+        nfc.error = "Web NFC nie jest dostępne w tej przeglądarce.";
         return;
     }
 
@@ -170,7 +160,7 @@ export async function startNfcScan(): Promise<void> {
         };
         reader.onreadingerror = () => {
             nfc.error =
-                "The NFC tag could not be read. Use an NDEF-compatible tag.";
+                "Nie udało się odczytać tagu NFC. Użyj tagu zgodnego ze standardem NDEF.";
         };
         await reader.scan({ signal: scanController.signal });
     } catch (error) {
