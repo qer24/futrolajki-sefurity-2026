@@ -5,8 +5,9 @@
   "description": "",
   "main": "index.js",
   "scripts": {
-    "dev": "tsx watch src/index.ts --env-file=.env",
-    "start": "tsx src/index.ts --env-file=.env"
+    "dev": "tsx watch src/dev.ts --env-file=.env",
+    "start": "tsx src/index.ts --env-file=.env",
+    "test": "tsx --test src/modules/auth/auth.test.ts src/modules/duty/nfc.test.ts"
   },
   "keywords": [],
   "author": "",
@@ -17,8 +18,7 @@
     "cors": "^2.8.6",
     "dotenv": "^18.0.8",
     "express": "^5.3.0",
-    "express-rate-limit": "^8.7.1",
-    "nfc-pcsc": "^0.8.1"
+    "express-rate-limit": "^8.7.1"
   },
   "devDependencies": {
     "@types/better-sqlite3": "^9.6.0",

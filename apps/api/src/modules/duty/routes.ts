@@ -1,16 +1,17 @@
 import { Router } from "express";
 import { db } from "../../db.ts";
+import { requireRoles } from "../auth/middleware.ts";
 
 export const dutyRoutes = Router();
 
-dutyRoutes.get("/duty", (_req, res) => {
+dutyRoutes.get("/duty", requireRoles("dowódca", "admin"), (_req, res) => {
     const duties = db
         .prepare("SELECT * FROM duty ORDER BY start_time DESC")
         .all();
     res.json(duties);
 });
 
-dutyRoutes.post("/duty", (req, res) => {
+dutyRoutes.post("/duty", requireRoles("dowódca", "admin"), (req, res) => {
     const { user_id, start_time, end_time } = req.body;
 
     if (!user_id || !start_time) {
@@ -50,10 +51,13 @@ dutyRoutes.get("/duty/active", (_req, res) => {
     res.json(duties);
 });
 
-dutyRoutes.get("/duty/history", (_req, res) => {
-    const duties = db
-        .prepare(
-            `
+dutyRoutes.get(
+    "/duty/history",
+    requireRoles("dowódca", "admin"),
+    (_req, res) => {
+        const duties = db
+            .prepare(
+                `
         SELECT d.id, d.user_id, d.start_time, d.end_time,
                u.nickname, u.rank, u.tag_nfc
         FROM duty d
@@ -61,32 +65,41 @@ dutyRoutes.get("/duty/history", (_req, res) => {
         WHERE d.end_time IS NOT NULL AND d.end_time != ''
         ORDER BY d.end_time DESC
     `,
-        )
-        .all();
-    res.json(duties);
-});
+            )
+            .all();
+        res.json(duties);
+    },
+);
 
-dutyRoutes.put("/duty/:id", (req, res) => {
-    const { user_id, start_time, end_time } = req.body;
+dutyRoutes.put(
+    "/duty/:id",
+    requireRoles("dowódca", "admin"),
+    (req, res) => {
+        const { user_id, start_time, end_time } = req.body;
 
-    if (!user_id || !start_time) {
-        return res
-            .status(400)
-            .json({ error: "user_id, start_time are required" });
-    }
+        if (!user_id || !start_time) {
+            return res
+                .status(400)
+                .json({ error: "user_id, start_time are required" });
+        }
 
-    db.prepare(
-        `
+        db.prepare(
+            `
         UPDATE duty
         SET user_id = ?, start_time = ?, end_time = ?
         WHERE id = ?
     `,
-    ).run(user_id, start_time, end_time, req.params.id);
+        ).run(user_id, start_time, end_time, req.params.id);
 
-    res.json({ ok: true });
-});
+        res.json({ ok: true });
+    },
+);
 
-dutyRoutes.delete("/duty/:id", (req, res) => {
-    db.prepare("DELETE FROM duty WHERE id = ?").run(req.params.id);
-    res.status(204).end();
-});
+dutyRoutes.delete(
+    "/duty/:id",
+    requireRoles("dowódca", "admin"),
+    (req, res) => {
+        db.prepare("DELETE FROM duty WHERE id = ?").run(req.params.id);
+        res.status(204).end();
+    },
+);
